@@ -309,7 +309,7 @@ function fail(e) {
   const radioProblem =
     state.radio === "fail" || e?.name === "ExitStatus" || /could not open spi/i.test(String(e?.message ?? e));
   $("connectError").textContent = radioProblem
-    ? "Couldn't start the radio on your MeshStick. Unplug it, plug it back in, and try again. " +
+    ? "Couldn't start the radio on your LoRa stick. Unplug it, plug it back in, and try again. " +
       "If the Meshtastic app, meshtasticd or another tab is using the stick, close that first."
     : `Something went wrong: ${e?.message || e}`;
   $("connectError").hidden = false;
@@ -2112,7 +2112,7 @@ function onUsbDisconnect(e) {
   runtime?.flush(); // the files are still in memory: save them
   store?.saveNow();
   setPill("Unplugged", "err");
-  showBanner("Your MeshStick was unplugged. Plug it back in to reconnect.", "err");
+  showBanner("Your LoRa stick was unplugged. Plug it back in to reconnect.", "err");
 }
 
 function onUsbConnect(e) {
