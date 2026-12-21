@@ -6,7 +6,7 @@ your computer), and easily message your neighbors.
 
 There is no app to install, no account, and none of your messages or data ever travels
 over the internet.  Your browser functions like the flash memory on your mesh radio.
-This was made possible by the very cool meshtasticd-wasm-node project.
+This was made possible by the meshtasticd-wasm-node project.
 
 stik.cc was developed to help members of the MSPMesh group, but can be used by anyone.
 
