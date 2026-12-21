@@ -1,7 +1,14 @@
 # stik.cc
 
-Message your neighbors over a LoRa USB radio stick, from a browser tab. No app to install,
-no account, no internet between you and them.
+stik.cc is a web app you can use with a LoRa USB radio stick like the Elecrow MeshStick.
+You can plug in your radio stick, go to stik.cc (or download the Chrome stik.cc browser app to
+your computer), and easily message your neighbors.
+
+There is no app to install, no account, and none of your messages or data ever travels
+over the internet.  Your browser functions like the flash memory on your mesh radio.
+This was made possible by the very cool meshtasticd-wasm-node project.
+
+stik.cc was developed to help members of the MSPMesh group, but can be used by anyone.
 
 stik.cc runs the open-source [Meshtastic®](https://meshtastic.org) firmware, compiled to
 WebAssembly, inside the page. The page drives the radio over WebUSB, so a USB stick plugged

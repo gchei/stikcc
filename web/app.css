@@ -618,6 +618,46 @@ a.brand {
   margin: 18px 0 0;
 }
 
+/* Source and credits: the foot of the splash card, and Settings > About. */
+.credits {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+  text-align: center;
+}
+.credits p {
+  margin: 0;
+}
+.credits p + p {
+  margin-top: 4px;
+}
+.credits a,
+.about a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.credits a:hover,
+.about a:hover {
+  text-decoration: underline;
+}
+.about p {
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+.about-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-weight: 550;
+}
+.about .fine {
+  margin-top: 10px;
+  font-size: 0.8rem;
+}
+
 .spinner {
   width: 36px;
   height: 36px;
