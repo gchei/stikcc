@@ -38,6 +38,10 @@ if [ "${1:-}" = "clean" ]; then
   exit 0
 fi
 
+# Keep this computer's home folder out of the build: the framework's assert()
+# messages embed source paths under ~/.platformio. CI sets the same flag.
+export PLATFORMIO_BUILD_FLAGS="${PLATFORMIO_BUILD_FLAGS:-} -ffile-prefix-map=$HOME=~"
+
 ( cd "$FW" && pio run -e native-wasm ) || exit $?
 
 [ -s "$OUT/meshnode.mjs" ] && [ -s "$OUT/meshnode.wasm" ] || {

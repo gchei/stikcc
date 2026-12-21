@@ -89,7 +89,8 @@ jobs:
 
       - name: Build wasm node (pio run -e native-wasm)
         working-directory: firmware
-        run: platformio run -e native-wasm
+        # As in wasm/build_node.sh: write the home folder as ~ in embedded source paths.
+        run: PLATFORMIO_BUILD_FLAGS="-ffile-prefix-map=$HOME=~" platformio run -e native-wasm
 
       - name: Assemble static site
         env:
