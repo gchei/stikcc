@@ -58,7 +58,7 @@ export const ADAPTERS = {
   },
   "piggystick-lr1121": {
     "id": "piggystick-lr1121",
-    "label": "Lora Meshstick SX1262",
+    "label": "PiggyStick LR1121",
     "support": "community",
     "module": 8,
     "vid": 6790,
