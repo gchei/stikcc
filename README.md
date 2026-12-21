@@ -70,6 +70,44 @@ within the rules of your region; pick your region when you set up the node.
 The firmware needs three small patches on top of upstream; see
 [patches/README.md](patches/README.md) for what each one does.
 
+## Keys and node number
+
+**The private key** (`src/mesh/CryptoEngine.cpp:34`):
+
+- It's 32 bytes from the firmware's random generator. The generator is seeded with 64 bytes
+  from Chrome's `crypto.getRandomValues()`, the same source browsers use for HTTPS encryption
+  keys. The route is `HardwareRNG.cpp`, then the C++ `std::random_device`, then Emscripten's
+  `random_get`, then `crypto.getRandomValues`, and I confirmed that last step in the built
+  loader.
+- If the radio is running, the firmware also mixes in noise read from the SX1262 radio chip.
+- A few extras go in too: the firmware version text, a device ID if one exists, and a
+  standard random number. None of these needs to be secret; the 64 browser bytes alone make
+  the key unguessable.
+- **When it's made:** once, after the region is set during setup. That rule comes from
+  `NodeDB.cpp:3623`. Firmware waits until then on every device type.
+- **After that:** it's saved in the browser's storage and reused on every start. It's only
+  regenerated if it's missing or on Meshtastic's list of known-weak keys.
+- **The app's part:** it never creates or sends a key. It only displays the key when you
+  click Show in Settings.
+
+**The MAC address:** this setup has no hardware MAC.
+
+- The stick's USB chip doesn't have one. So on first run the browser build makes up a random
+  one, also from `crypto.getRandomValues()` (`portduino_glue_wasm.cpp:115`), and saves it in
+  the browser.
+- Your node number (the `!xxxxxxxx` ID) is the last 4 bytes of that made-up MAC
+  (`NodeDB.cpp:1765`). Regular Meshtastic radios pick their node numbers from their MAC the
+  same way. On those radios too, the key comes from random numbers, not the MAC.
+
+**What follows from this:**
+
+- **New identity per browser:** a new browser or website address gets a new random MAC, node
+  number and key, unless you restore a backup.
+- **The stick holds no identity:** plugging it into another computer doesn't carry your
+  identity over.
+- **Backup files hold the private key,** which is why Settings warns you to keep them
+  private.
+
 ## Building from source
 
 You need Node 24 or newer, Python 3 with [PlatformIO](https://platformio.org), git, and
