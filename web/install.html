@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1a1d23" media="(prefers-color-scheme: dark)" />
+    <title>Install stik.cc</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./img/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./app.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="./">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="2.2" />
+          <path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" />
+        </svg>
+        <span>stik.cc</span>
+      </a>
+    </header>
+
+    <main class="screen">
+      <div class="card install-card">
+        <div class="install-hero">
+          <img class="install-icon" src="./img/icon-192.png" alt="" width="64" height="64" />
+          <div>
+            <h1>Install stik.cc as an app</h1>
+            <p class="lead">
+              It opens in its own window, from your Dock or Start menu like any other app. Once installed, it
+              works without an internet connection. As on the website, your messages never leave your computer.
+            </p>
+          </div>
+        </div>
+
+        <div class="install-action">
+          <button id="installBtn" class="btn primary cta" type="button" hidden>Install app</button>
+          <p id="installStatus" class="install-status" role="status" hidden></p>
+        </div>
+
+        <h2 class="install-subhead">System requirements</h2>
+        <dl class="reqs">
+          <dt>Browser</dt>
+          <dd>
+            Chrome, Edge, Brave, Vivaldi, Opera, or another Chromium-based browser. To install the app, use Chrome
+            or Edge; some other browsers offer it in their menu.
+          </dd>
+          <dt>Computer</dt>
+          <dd>A Mac, Windows or Linux computer with a free USB port.</dd>
+          <dt>Radio</dt>
+          <dd>
+            A LoRa USB radio stick. Tested with the Elecrow MeshStick; Settings also lists other sticks with the
+            same USB chip (MeshToad, Pinedio USB, uMesh).
+          </dd>
+          <dt>Space</dt>
+          <dd>About 4 MB.</dd>
+          <dt>Internet</dt>
+          <dd>Only to install and to get updates. Messages travel by radio, not over the internet.</dd>
+        </dl>
+
+        <p class="install-back"><a href="./">Back to stik.cc</a></p>
+      </div>
+    </main>
+
+    <script type="module" src="./install.js"></script>
+  </body>
+</html>

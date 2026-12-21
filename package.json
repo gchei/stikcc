@@ -1,10 +1,15 @@
 {
-  "name": "meshtasticd-wasm-node",
+  "name": "stikcc",
   "version": "0.0.1",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.9.0",
-  "description": "Run the Meshtastic node (meshtasticd) as WebAssembly in a browser tab or headless Node, driving a real LoRa radio over WebUSB through a CH341 USB-to-SPI bridge.",
+  "description": "stik.cc: message your neighbors over a LoRa USB radio stick, from a browser tab. The node firmware runs in the page as WebAssembly and drives the radio over WebUSB.",
+  "homepage": "https://stik.cc",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gchei/stikcc.git"
+  },
   "scripts": {
     "test": "node --test \"test/**/*.test.mjs\"",
     "serve": "node ./tools/serve.mjs",

@@ -1,0 +1,108 @@
+From 1dc7e9160c4bb91610732b9565aa1cb5de133405 Mon Sep 17 00:00:00 2001
+From: gchei <219354419+gchei@users.noreply.github.com>
+Date: Thu, 17 Dec 2026 01:55:37 +0000
+Subject: [PATCH] wasm: let the host time the node's sleeps
+
+Every sleep in the browser node (delay(), yield(), delayMicroseconds() and the
+main loop's idle wait) now goes through wasm_sleep, an EM_ASYNC_JS shim that
+awaits Module.sleep(ms) when the host provides it and falls back to setTimeout.
+
+emscripten_sleep wakes on the page's own setTimeout, which Chrome throttles in
+a hidden tab to once a second and, after five minutes, to once a minute. The
+firmware sleeps many times per tick (RadioLib yields while it waits on the
+radio), so a background tab stopped polling the radio and missed nearly every
+packet for minutes at a time. A browser host can now pass a timer that runs in
+a dedicated worker, which Chrome doesn't throttle that way.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/main.cpp                                  |  3 +-
+ .../portduino/wasm/portduino_glue_wasm.cpp    | 30 ++++++++++++++-----
+ 2 files changed, 24 insertions(+), 9 deletions(-)
+
+diff --git a/src/main.cpp b/src/main.cpp
+index af98221..fa608fb 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -1,6 +1,7 @@
+ #include "configuration.h"
+ #ifdef ARCH_PORTDUINO_WASM
+ #include <emscripten.h>
++extern "C" void wasm_sleep(int ms); // the node's cooperative sleep (portduino_glue_wasm.cpp)
+ #endif
+ #if !MESHTASTIC_EXCLUDE_GPS
+ #include "GPS.h"
+@@ -1413,7 +1414,7 @@ void loop()
+         // emscripten's single-threaded pthread_cond_timedwait busy-spins. Suspend
+         // cooperatively via Asyncify instead, capping idle sleep so the per-tick
+         // IRQ poll latency stays bounded (RX/TX-done is detected by polling).
+-        emscripten_sleep(delayMsec > 50 ? 50 : delayMsec);
++        wasm_sleep(delayMsec > 50 ? 50 : delayMsec); // portduino_glue_wasm.cpp
+ #else
+         mainDelay.delay(delayMsec);
+ #endif
+diff --git a/src/platform/portduino/wasm/portduino_glue_wasm.cpp b/src/platform/portduino/wasm/portduino_glue_wasm.cpp
+index 4111c5e..fc92669 100644
+--- a/src/platform/portduino/wasm/portduino_glue_wasm.cpp
++++ b/src/platform/portduino/wasm/portduino_glue_wasm.cpp
+@@ -3,7 +3,7 @@
+ // the JS host pre-sets via the wasm_set_lora_* setters), mounts a persistent FS
+ // (IDBFS in the browser / NODEFS headless), resolves a per-node MAC, and bridges
+ // the firmware's PhoneAPI to JS (wasm_api_*). Also supplies
+-// delay()/yield()->emscripten_sleep and the other framework symbols normally
++// delay()/yield()->wasm_sleep and the other framework symbols normally
+ // provided by the excluded linux/LinuxCommon.cpp.
+ //
+ // Wiring in the firmware tree (already in place, all #ifdef ARCH_PORTDUINO_WASM):
+@@ -381,17 +381,31 @@ extern "C" EMSCRIPTEN_KEEPALIVE int wasm_api_is_connected()
+     return (p && p->isConnected()) ? 1 : 0;
+ }
+ 
++// Every sleep in the node: delay(), yield() and the main loop's idle wait. Suspends
++// cooperatively via Asyncify, like emscripten_sleep, but lets the host supply the timer
++// as Module.sleep(ms) -> Promise. emscripten_sleep wakes on the page's own setTimeout,
++// which Chrome throttles in a hidden tab to once a second and then once a minute: the
++// node would stop polling the radio and miss nearly every packet. A browser host passes
++// a worker timer instead, which isn't throttled. Loose ==, double quotes and no arrow
++// functions: see the note on clang-format at reboot() below.
++EM_ASYNC_JS(void, wasm_sleep, (int ms), {
++    if (typeof Module.sleep == "function")
++        await Module.sleep(ms);
++    else
++        await new Promise(function(resolve) { setTimeout(resolve, ms); });
++});
++
+ // delay()/yield() normally come from framework linux/LinuxCommon.cpp (excluded:
+-// it's POSIX/threads). We provide them via Asyncify's emscripten_sleep so
+-// init-time blocking yields to the browser event loop instead of freezing the
+-// tab — exactly the behavior we want at runtime. C++ linkage to match Arduino.h.
++// it's POSIX/threads). We provide them via wasm_sleep so init-time blocking yields
++// to the browser event loop instead of freezing the tab — exactly the behavior we
++// want at runtime. C++ linkage to match Arduino.h.
+ void delay(unsigned long ms)
+ {
+-    emscripten_sleep(ms);
++    wasm_sleep(ms);
+ }
+ void yield(void)
+ {
+-    emscripten_sleep(0);
++    wasm_sleep(0);
+ }
+ 
+ // --- other framework symbols normally from linux/LinuxCommon.cpp (excluded) ---
+@@ -444,9 +458,9 @@ void delayMicroseconds(unsigned int us)
+ {
+     // No sub-ms sleep in the browser; yield for short waits, round up longer ones.
+     if (us >= 1000)
+-        emscripten_sleep(us / 1000);
++        wasm_sleep(us / 1000);
+     else
+-        emscripten_sleep(0);
++        wasm_sleep(0);
+ }
+ 
+ // graphics/Screen.cpp is excluded; TextMessageModule references this. No screen → never wake.
+-- 
+2.54.0 (Apple Git-157)
+

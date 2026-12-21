@@ -1,0 +1,159 @@
+From c1c3ab5507958c0ee81e8a4c63212841e48e1dfc Mon Sep 17 00:00:00 2001
+From: gchei <219354419+gchei@users.noreply.github.com>
+Date: Wed, 16 Dec 2026 04:52:24 +0000
+Subject: [PATCH] wasm: keep the browser node's people, times and preset
+
+The browser node never gets a clean shutdown, and it lost or mislabelled
+its node list across restarts:
+
+- wasm_save_nodedb(): writes nodes.proto (and warm.dat) on demand; the host
+  calls it every 30 s and before stopping. Uses saveNodeDatabaseToDisk()
+  directly, via the new NodeDB::saveNodeDatabase(), so a failed write never
+  reaches saveToDisk()'s format-and-retry, which on portduino removes /prefs.
+- cleanupMeshDB() keeps nodes without a User on wasm, so nodes heard before
+  their NodeInfo survive a restart.
+- The RTC starts at NTP quality on wasm (the browser clock is the OS clock),
+  so rx_time and last_heard are recorded instead of staying 0.
+- MaxNodes 80 -> 250, the portduino hot and satellite cap; a busy mesh kept
+  evicting at 80.
+- wasm_set_modem_preset(): sets the preset live, like wasm_set_region(), so
+  the host can start new nodes on Medium Fast.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ extra_scripts/wasm_link_flags.py              |  3 +-
+ src/main.cpp                                  |  5 +++
+ src/mesh/NodeDB.cpp                           |  8 ++++-
+ src/mesh/NodeDB.h                             |  3 ++
+ .../portduino/wasm/portduino_glue_wasm.cpp    | 35 ++++++++++++++++++-
+ 5 files changed, 51 insertions(+), 3 deletions(-)
+
+diff --git a/extra_scripts/wasm_link_flags.py b/extra_scripts/wasm_link_flags.py
+index 4b77473..aa5726f 100644
+--- a/extra_scripts/wasm_link_flags.py
++++ b/extra_scripts/wasm_link_flags.py
+@@ -30,7 +30,8 @@ if env["PIOENV"] == "native-wasm":
+             "-sEXPORT_NAME=createMeshNode",
+             "-sEXPORTED_RUNTIME_METHODS=ccall,cwrap,callMain,FS,IDBFS,NODEFS,PATH,HEAPU8,UTF8ToString,stringToUTF8",
+             "-sEXPORTED_FUNCTIONS=_main,_wasm_setup,_wasm_loop_once,_wasm_fs_sync,"
+-            "_wasm_set_region,_wasm_api_to_radio,_wasm_api_from_radio,"
++            "_wasm_set_region,_wasm_set_modem_preset,_wasm_save_nodedb,"
++            "_wasm_api_to_radio,_wasm_api_from_radio,"
+             "_wasm_api_available,_wasm_api_is_connected,_wasm_set_lora_module,"
+             "_wasm_set_lora_usb_ids,_wasm_set_lora_usb_serial,"
+             "_wasm_set_lora_dio_config,_wasm_set_lora_spi_speed,_wasm_set_lora_pin,"
+diff --git a/src/main.cpp b/src/main.cpp
+index aec9269..af98221 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -412,10 +412,15 @@ void setup()
+ #if ARCH_PORTDUINO
+     RTCQuality ourQuality = RTCQualityDevice;
+ 
++#ifdef ARCH_PORTDUINO_WASM
++    // The browser's clock is the OS clock, normally NTP-synced: the trust phone apps get via set_time_only.
++    ourQuality = RTCQualityNTP;
++#else
+     std::string timeCommandResult = exec("timedatectl status | grep synchronized | grep yes -c");
+     if (timeCommandResult[0] == '1') {
+         ourQuality = RTCQualityNTP;
+     }
++#endif
+ 
+     struct timeval tv;
+     tv.tv_sec = time(NULL);
+diff --git a/src/mesh/NodeDB.cpp b/src/mesh/NodeDB.cpp
+index c21a780..a4659bf 100644
+--- a/src/mesh/NodeDB.cpp
++++ b/src/mesh/NodeDB.cpp
+@@ -1670,13 +1670,19 @@ static_assert(_meshtastic_Config_DeviceConfig_Role_MAX <= WARM_ROLE_MASK,
+ 
+ void NodeDB::cleanupMeshDB()
+ {
++#ifdef ARCH_PORTDUINO_WASM
++    // The browser app has no node list of its own: keep nodes heard before their NodeInfo across restarts.
++    constexpr bool keepWithoutUser = true;
++#else
++    constexpr bool keepWithoutUser = false;
++#endif
+     int newPos = 0, removed = 0;
+     for (int i = 0; i < numMeshNodes; i++) {
+         meshtastic_NodeInfoLite &n = meshNodes->at(i);
+         // Keep ignored (blocked) nodes even without user info: a block set by
+         // bare node ID has no NodeInfo and would otherwise be purged here,
+         // silently dropping the block.
+-        if (nodeInfoLiteHasUser(&n) || nodeInfoLiteIsIgnored(&n)) {
++        if (nodeInfoLiteHasUser(&n) || nodeInfoLiteIsIgnored(&n) || (keepWithoutUser && n.num != 0)) {
+             if (n.public_key.size > 0) {
+                 if (memfll(n.public_key.bytes, 0, n.public_key.size)) {
+                     n.public_key.size = 0;
+diff --git a/src/mesh/NodeDB.h b/src/mesh/NodeDB.h
+index 8793119..c72c6f7 100644
+--- a/src/mesh/NodeDB.h
++++ b/src/mesh/NodeDB.h
+@@ -461,6 +461,9 @@ class NodeDB
+     /// @return true if my_node_num moved; the caller must then also persist SEGMENT_DEVICESTATE | SEGMENT_NODEDATABASE.
+     bool ensurePkiIdentity();
+ 
++    /// Writes only the node DB, without saveToDisk()'s format-and-retry; for hosts that get no clean shutdown.
++    bool saveNodeDatabase() { return saveNodeDatabaseToDisk(); }
++
+     bool backupPreferences(meshtastic_AdminMessage_BackupLocation location);
+     bool restorePreferences(meshtastic_AdminMessage_BackupLocation location,
+                             int restoreWhat = SEGMENT_CONFIG | SEGMENT_MODULECONFIG | SEGMENT_DEVICESTATE | SEGMENT_CHANNELS);
+diff --git a/src/platform/portduino/wasm/portduino_glue_wasm.cpp b/src/platform/portduino/wasm/portduino_glue_wasm.cpp
+index 3225bb3..4111c5e 100644
+--- a/src/platform/portduino/wasm/portduino_glue_wasm.cpp
++++ b/src/platform/portduino/wasm/portduino_glue_wasm.cpp
+@@ -223,7 +223,7 @@ void wasm_config_apply()
+     portduino_config.lora_spi_dev = "ch341"; // every adapter here is WebUSB/CH341
+     portduino_config.displayPanel = no_screen;
+     portduino_config.has_gps = false;
+-    portduino_config.MaxNodes = 80; // small DB for the browser
++    portduino_config.MaxNodes = 250; // the portduino hot cap (and satellite cap); at 80 a busy mesh kept evicting
+     // Per-instance unique MAC (persisted in /meshdata, env-overridable). The lower
+     // 4 bytes become this node's NodeNum; also short-circuits getMacAddr()'s popen.
+     portduino_config.mac_address = wasm_resolve_mac();
+@@ -280,6 +280,39 @@ extern "C" EMSCRIPTEN_KEEPALIVE int wasm_set_region(int region)
+     return 0;
+ }
+ 
++// Sets the modem preset, applied live like a region change (no reboot). Returns 0 on success, -1 if invalid.
++extern "C" EMSCRIPTEN_KEEPALIVE int wasm_set_modem_preset(int preset)
++{
++    if (g_wasm_in_firmware)
++        return -2;
++    auto newPreset = (meshtastic_Config_LoRaConfig_ModemPreset)preset;
++    if (config.lora.use_preset && config.lora.modem_preset == newPreset)
++        return 0; // no-op
++
++    meshtastic_Config_LoRaConfig validated = config.lora;
++    validated.use_preset = true;
++    validated.modem_preset = newPreset;
++    if (!RadioInterface::validateConfigLora(validated))
++        return -1;
++
++    config.lora = validated;
++    if (service)
++        service->reloadConfig(SEGMENT_CONFIG);
++    wasm_fs_sync();
++    return 0;
++}
++
++// The firmware saves its node DB only on User changes and clean shutdowns, which a browser tab never gets,
++// so the host calls this periodically and before stopping. Returns 0 on success, -1 on failure.
++extern "C" EMSCRIPTEN_KEEPALIVE int wasm_save_nodedb()
++{
++    if (g_wasm_in_firmware)
++        return -2;
++    if (!nodeDB)
++        return -1;
++    return nodeDB->saveNodeDatabase() ? 0 : -1;
++}
++
+ // ---------------------------------------------------------------------------
+ // Client/phone API seam. The firmware's PhoneAPI is the transport-agnostic
+ // request/response state machine that the TCP/serial/BLE/HTTP servers all wrap;
+-- 
+2.54.0 (Apple Git-157)
+

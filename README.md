@@ -1,143 +1,182 @@
-# meshtasticd-wasm-node
+# stik.cc
 
-Run the full Meshtastic node (**meshtasticd**, the portduino build) as
-**WebAssembly** — in a browser tab or headless Node — driving a **real LoRa
-radio over WebUSB** through a **CH341** USB-to-SPI bridge. The same firmware
-`setup()`/`loop()` that runs on desktop Linux, compiled to wasm, talking to an
-SX1262 from a Chromium tab with no native code on the machine.
+Message your neighbors over a LoRa USB radio stick, from a browser tab. No app to install,
+no account, no internet between you and them.
 
-The desktop firmware drives LoRa over a CH341 via a userspace libusb driver
-(`libch341-spi-userspace`) wrapped by `Ch341Hal`. This swaps that libusb backend
-for **WebUSB** and bridges RadioLib's synchronous SPI to async WebUSB with
-Emscripten **Asyncify** — one suspend per SPI transfer.
+stik.cc runs the open-source [Meshtastic®](https://meshtastic.org) firmware, compiled to
+WebAssembly, inside the page. The page drives the radio over WebUSB, so a USB stick plugged
+into a computer becomes a full mesh node. Because it runs the same firmware as other Meshtastic
+radios, it joins the mesh they form.
 
-> Companion to **[meshtastic/firmware](https://github.com/meshtastic/firmware)**:
-> the wasm build env + WebUSB backend live there under `src/platform/portduino/wasm/`
-> (`ARCH_PORTDUINO_WASM`, built as a normal PlatformIO env — `pio run -e native-wasm` via
-> the [meshtastic/platform-wasm](https://github.com/meshtastic/platform-wasm)
-> platform). This repo is the web app, JS WebUSB runtime, and dev harness that
-> consume it.
+**Live at <https://stik.cc>.** Plug in the stick, open the page in Chrome or Edge, click
+**Connect USB stick**, and pick the stick.
 
-**Live site:** **https://meshtastic.github.io/meshtasticd-wasm-node/** — open in
-Chromium, plug in a CH341 LoRa adapter, click **Connect & boot node**. No install,
-nothing leaves the tab. (The sections below are for building/hacking locally.)
+## What it does
 
-## What works
+- **Messages:** channels and direct messages, with replies, reactions (including the 0️⃣–7️⃣
+  hop counts people use for radio checks), delivery status and unread counts.
+- **Nodes:** every node your radio knows about, with names and when each was last heard.
+- **Radio:** who your radio hears directly and how well, a live list of every packet it hears
+  or sends (including damaged ones and traffic between other nodes), and traceroute.
+- **Settings:** name, region, modem preset, role, how often the node announces itself,
+  channels and keys, backup and restore, factory reset.
+- **Install as an app:** from the [install page](https://stik.cc/install.html), in Chrome or
+  Edge. Once installed (or visited), it also works with no internet connection.
+- **Private by design:** the node, its keys and your messages live in this browser
+  (IndexedDB and localStorage). Your messages go out over the radio and nowhere else.
 
-- Full node **boots in a tab** over WebUSB, inits a real SX1262, joins the mesh —
-  **TX / RX / relays** real traffic, AES, builds the node DB with pubkeys + telemetry.
-- **Headless** too: the same wasm runs under Node via `node-usb` (no browser).
-- **Persistence**: IDBFS in the browser / NODEFS headless — identity, config, and
-  nodedb survive a reload.
-- **Region** picker (live retune, no reboot) and a **unique per-node MAC**.
-- **API control** via the firmware's own `PhoneAPI`, exposed as wasm exports and
-  driven by the official **`@meshtastic/core`** SDK over an in-process transport
-  (zero network), or by the **Python CLI** through a TCP :4403 bridge.
+## Requirements
 
-## Quick start
+- **Browser:** Chrome, Edge, Brave, Vivaldi, Opera, or another Chromium-based browser on a
+  computer. Safari, Firefox and iPhones have no WebUSB.
+- **Computer:** Mac, Windows or Linux with a free USB port.
+  - Linux: the stick must not be claimed by a kernel driver (its SPI mode, PID `0x5512`,
+    usually isn't); you may need a udev rule to give your user access.
+  - Windows: you'll likely need to install the WinUSB driver for the stick with Zadig.
+- **Radio:** a LoRa USB stick built on the CH341 USB-to-SPI bridge with an SX1262 or SX1268
+  radio. Tested with the Elecrow MeshStick; Settings lists the other sticks the firmware knows
+  (MeshToad, Pinedio USB, uMesh and others).
+- **Space:** about 4 MB.
 
-Prereqs: **Chromium**, a CH341 LoRa adapter (e.g. a MeshToad, E22/SX1262; VID
-`0x1A86` PID `0x5512`), a sibling **meshtastic/firmware** checkout, and Node.
-
-```bash
-npm install
-./tools/setup-emsdk.sh                 # one-time: fetch the Emscripten SDK (~1 GB, into ./emsdk)
-npm run build:wasm                     # -> web/dist/meshnode.{mjs,wasm} (runs firmware's pio run -e native-wasm)
-```
-
-**Browser:**
-
-```bash
-npm run serve                          # static server (WebUSB needs a secure context)
-# open http://localhost:8080/web/                   — full node + region + API proof (index)
-#   or http://localhost:8080/web/meshnode-api.html   — full node + @meshtastic/core UI
-#   or http://localhost:8080/web/probe.html          — hardware probe (no wasm)
-```
-
-Click **Connect & boot**, grant the CH341. The node boots, the SDK configures it,
-and the node list + messaging go live.
-
-**Headless / Python CLI:**
-
-```bash
-node tools/run-node.mjs                 # boot + run against the CH341 over node-usb
-MESH_TCP=4403 node tools/run-node.mjs   # serve the device API on TCP :4403, then:
-meshtastic --host localhost --port 4403 --info
-```
-
-## Layout
-
-```
-web/index.html + meshnode.js  Full node (the front page): boot, adapter + region picker, API proof
-web/meshnode-api.html/.js   Full node + official @meshtastic/core SDK (in-process transport)
-web/probe.html + probe.js   Hardware probe — SX1262 liveness over WebUSB (no wasm)
-web/transport-wasm.js       @meshtastic/core Transport over the wasm_api_* exports
-web/fs-setup.js             IDBFS (browser) / NODEFS (headless) persistence mount
-web/adapters.js             GENERATED CH341 adapter presets + applyAdapter (npm run gen:adapters)
-src/protocol.js             CH341 framing (bit reversal, 0xA8 SPI stream, 0xAB GPIO). Unit-tested.
-src/ch341.js                WebUSB CH341 transport
-wasm/build_node.sh          wrapper -> firmware's `pio run -e native-wasm`, stages web/dist/
-wasm/bridge.js              implements the C backend's webusb_* imports over src/ch341.js
-tools/build-site.mjs        bundle pages + SDK (esbuild) and stage the wasm -> _site/ (static site)
-tools/serve.mjs             static dev server (no-store)
-tools/run-node.mjs          headless node-usb runner (+ MESH_TCP serve, MESH_ADAPTER, MESH_REGION)
-tools/tcp-bridge.mjs        0x94c3 stream-framed TCP :4403 bridge for the Python CLI
-tools/gen-adapters.mjs      regenerate web/adapters.js from firmware bin/config.d/lora-*.yaml
-
-The wasm C glue + WebUSB backend live in the firmware repo
-(meshtastic/firmware, src/platform/portduino/wasm/, ARCH_PORTDUINO_WASM) as the
-single source of truth; wasm/build_node.sh here just invokes that build and
-stages the artifacts. The adapter chooser is derived from firmware's canonical
-CH341 config YAMLs (bin/config.d/lora-*.yaml) — regenerate with npm run gen:adapters.
-```
+Only one tab or window can use the stick at a time. You are responsible for using the radio
+within the rules of your region; pick your region when you set up the node.
 
 ## How it works
 
-- **Sync → async.** RadioLib calls SPI synchronously; WebUSB is Promise-only.
-  `wasm/libpinedio_webusb.c` implements the libpinedio API and uses `EM_ASYNC_JS`
-  to `await` the JS transport; linking with **Asyncify** lets those synchronous C
-  calls suspend the wasm stack. (`bridge.js` re-reads `Module.HEAPU8` after every
-  suspend — the heap can grow.)
-- **No pthreads, no interrupts.** RX/TX-done is detected by polling the SX126x IRQ
-  flags each loop tick (the firmware's `pollMissedIrqs()` path), not a USB thread.
-- **Cooperative loop.** JS calls `wasm_setup()` then pumps `wasm_loop_once()`; the
-  loop's blocking delay becomes `emscripten_sleep`.
-- **API.** `wasm_api_to_radio` / `wasm_api_from_radio` feed/drain the firmware's
-  `PhoneAPI` (unframed `ToRadio`/`FromRadio`); all `wasm_api_*` calls happen between
-  loop ticks, never mid-suspend.
+- **The firmware in the page.** The desktop (portduino) build of the firmware, compiled with
+  Emscripten. It keeps its usual `setup()` and `loop()`: the page calls `wasm_setup()` once
+  and then pumps `wasm_loop_once()`.
+- **Radio over WebUSB.** RadioLib talks SPI synchronously; WebUSB is promise-based. The
+  firmware's WebUSB backend awaits the JavaScript CH341 driver (`src/ch341.js`) through
+  Emscripten's Asyncify, one suspend per SPI transfer. RX and TX completion are found by
+  polling the radio's IRQ flags each loop tick: no threads, no interrupts.
+- **The app talks to the node like a phone would.** The firmware's `PhoneAPI` is exposed as
+  wasm exports, and the official `@meshtastic/core` SDK drives it over an in-page transport.
+- **Storage.** The firmware's files (identity, keys, config, node list) live in IndexedDB
+  through Emscripten's IDBFS; chat history is in localStorage. Settings can back both up to
+  a file and restore them on another computer.
+- **Background tabs keep listening.** Every sleep in the firmware is timed by a small worker,
+  because Chrome slows a hidden tab's own timers to once a minute.
+- **Offline.** A service worker keeps a copy of the app (network first), so the installed
+  app starts without a connection.
 
-## Platform caveats
+The firmware needs three small patches on top of upstream; see
+[patches/README.md](patches/README.md) for what each one does.
 
-- **Chromium only** — Safari has no WebUSB.
-- **Linux:** the CH341 must not be bound to a kernel driver (WebUSB can't detach
-  it); the SPI PID `0x5512` is usually free — add a udev rule for permissions.
-- **Windows:** install the WinUSB driver for the device via Zadig.
+## Building from source
 
-## Hosting (static site)
+You need Node 24 or newer, Python 3 with [PlatformIO](https://platformio.org), git, and
+Emscripten 6.0.1. The build expects the firmware checked out next to this repository
+(`../firmware`; set `FW=` to use another path).
 
-The repo deploys to **GitHub Pages** as a fully static site — no server, no
-backend. `tools/build-site.mjs` bundles the page modules and the
-`@meshtastic/core` SDK with esbuild (every `../src` / `../wasm` import inlined),
-stages the compiled `meshnode.{mjs,wasm}`, and writes a self-contained `_site/`
-that works from the project-pages subpath. Persistence (IndexedDB) and WebUSB
-both work on Pages — the node is single-threaded, so no COOP/COEP is needed.
+```sh
+# The firmware, at the commit the patches were made against, with the patches applied
+git init ../firmware
+git -C ../firmware fetch --depth 1 https://github.com/meshtastic/firmware.git e14849a2b8e899a82bdfe4374418593d34cf8844
+git -C ../firmware checkout -b stikcc FETCH_HEAD
+git -C ../firmware submodule update --init --recursive
+git -C ../firmware am "$PWD/patches/firmware-pki-identity.patch" \
+  "$PWD/patches/firmware-browser-node.patch" "$PWD/patches/firmware-host-sleep.patch"
 
-```bash
-npm run build:wasm        # stage web/dist/meshnode.{mjs,wasm} (or set FW=<firmware> for pio's .pio/build)
-npm run build:site        # -> _site/  (then serve _site/ with any static server)
+# Emscripten 6.0.1, installed into ./emsdk (or put your own on PATH)
+EMSDK_VERSION=6.0.1 ./tools/setup-emsdk.sh
+
+npx -y pnpm@11.9.0 install
+npx -y pnpm@11.9.0 run build:wasm   # firmware -> web/dist/meshnode.{mjs,wasm}
+npx -y pnpm@11.9.0 run build:site   # -> _site/ (the app is _site/index.html)
+npx -y pnpm@11.9.0 test
+node tools/serve.mjs 8080           # http://localhost:8080/_site/
 ```
 
-CI does this on every push to `main` via
-[`.github/workflows/pages.yml`](.github/workflows/pages.yml): it checks out a
-**pinned `meshtastic/firmware` ref**, builds the node with `pio run -e
-native-wasm` (emcc + the [platform-wasm](https://github.com/meshtastic/platform-wasm)
-platform), bundles, and deploys. The wasm is rebuilt every deploy, so the site
-never ships a stale binary; bump `FIRMWARE_REF` (or use the workflow's
-`firmware_ref` input) to move to a newer firmware.
+`tools/serve.mjs` answers this computer only and never serves hidden files such as `.git`.
+WebUSB needs a secure context, which `http://localhost` is.
 
-> First-time setup: in the repo's **Settings → Pages**, set *Source* to **GitHub
-> Actions**.
+The [CI workflow](.github/workflows/ci.yml) does the same on every push: tests, then the
+firmware and the site from this repository alone. It deploys nothing.
+
+## Hosting your own copy
+
+`_site/` is a static site: copy it to any HTTPS host. The node is single-threaded, so it needs
+no COOP/COEP headers. The server does need to send the right types:
+
+| Files | Content type |
+| --- | --- |
+| `.js`, `.mjs` | `text/javascript` (browsers refuse modules otherwise) |
+| `.wasm` | `application/wasm` |
+| `.webmanifest` | `application/manifest+json` |
+
+On Apache, an `.htaccess` with `AddType` lines does it. Apache also reserves `/icons/` for its
+own images, which is why the app's icons are in `img/`.
+
+## Developer tools
+
+The upstream project's development pages and tools are still here:
+
+| Path | What it is |
+| --- | --- |
+| `_site/debug.html` (`web/index.html`) | The full node with adapter and region pickers and an API check |
+| `_site/meshnode-api.html` | The full node with a minimal `@meshtastic/core` UI |
+| `_site/probe.html` | A hardware probe: checks the radio over WebUSB without the firmware |
+| `tools/run-node.mjs` | Runs the same wasm node headless under Node, over `node-usb` |
+| `tools/tcp-bridge.mjs` | Serves the node's API on TCP port 4403 for the Python CLI (`MESH_TCP=4403 node tools/run-node.mjs`, then `meshtastic --host localhost`) |
+| `tools/gen-adapters.mjs` | Regenerates `web/adapters.js` from the firmware's `bin/config.d/lora-*.yaml` |
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `web/app.html`, `app.js`, `app.css` | The app (built to `_site/index.html`) |
+| `web/app-runtime.js` | Runs the node: the wasm firmware, the stick, the loop, storage |
+| `web/app-store.js`, `app-util.js`, `reactions.js`, `traceroute.js`, `radio-monitor.js` | Chat history, helpers and features, unit-tested in `test/` |
+| `web/transport-wasm.js` | The `@meshtastic/core` transport over the node's API exports |
+| `web/fs-setup.js`, `node-files.js` | Persistent storage, backup and restore of the node's files |
+| `web/install.html`, `install.js`, `pwa.js`, `sw.js`, `manifest.webmanifest`, `img/` | Installing as an app, and offline use |
+| `web/adapters.js` | CH341 stick presets, generated from the firmware's configs |
+| `src/ch341.js`, `src/protocol.js` | The WebUSB CH341 driver and its framing |
+| `wasm/bridge.js`, `wasm/build_node.sh` | The JavaScript side of the firmware's WebUSB backend; the firmware build wrapper |
+| `patches/` | The firmware patches |
+| `tools/` | Site build, dev server, headless runner, CLI bridge, adapter generator |
+
+## Credits
+
+stik.cc started as a fork of
+[meshtastic/meshtasticd-wasm-node](https://github.com/meshtastic/meshtasticd-wasm-node) by
+Ben Meadors and the Meshtastic contributors, which first ran the Meshtastic node as
+WebAssembly over WebUSB. Its history is kept in this repository. The app, its features and
+the firmware patches were added on top.
+
+It is built on:
+
+| Project | Used for | License |
+| --- | --- | --- |
+| [meshtastic/meshtasticd-wasm-node](https://github.com/meshtastic/meshtasticd-wasm-node) | The WebUSB runtime, CH341 driver, build and dev tools this started from | GPL-3.0-or-later |
+| [meshtastic/firmware](https://github.com/meshtastic/firmware) | The node firmware, compiled into `meshnode.wasm`; the stick presets in `web/adapters.js` come from its configs | GPL-3.0 |
+| [meshtastic/platform-wasm](https://github.com/meshtastic/platform-wasm) | The PlatformIO platform that builds the firmware for WebAssembly | GPL-3.0-or-later |
+| [@meshtastic/core](https://www.npmjs.com/package/@meshtastic/core) | The SDK the app uses to talk to the node | GPL-3.0-only |
+| [framework-portduino](https://github.com/meshtastic/framework-portduino) | The Arduino-on-desktop layer the firmware's desktop build runs on | LGPL-2.1 |
+| [RadioLib](https://github.com/jgromes/RadioLib) | The LoRa radio driver, in the firmware | MIT |
+| [Nanopb](https://github.com/nanopb/nanopb) | Protocol Buffers, in the firmware | zlib |
+| [Crypto](https://github.com/meshtastic/Crypto), [ErriezCRC32](https://github.com/Erriez/ErriezCRC32), [ArduinoThread](https://github.com/meshtastic/ArduinoThread), [arduino-fsm](https://github.com/jonblack/arduino-fsm), [Melopero RV3028](https://github.com/melopero/Melopero_RV-3028_Arduino_Library) | Libraries in the firmware | MIT |
+| [OneButton](https://github.com/mathertel/OneButton) | Library in the firmware | BSD-3-Clause |
+| [TinyGPSPlus](https://github.com/mikalhart/TinyGPSPlus) | Library in the firmware | LGPL-2.1-or-later |
+| [Emscripten](https://emscripten.org) | Compiles the firmware; its runtime is part of `meshnode.mjs` | MIT / University of Illinois NCSA |
+| [crc](https://github.com/alexgorbatchev/crc) | Checksums, bundled with the SDK | MIT |
+| [esbuild](https://esbuild.github.io) | Bundles the site (build only) | MIT |
+
+The firmware's own list of dependencies is in its `platformio.ini`.
 
 ## License
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+GPL-3.0-or-later, like the project it started from. See [LICENSE](LICENSE). A built copy of
+the site also contains the components listed above, under their own licenses; because
+`@meshtastic/core` is GPL-3.0-only, the site as a whole is distributed under GPL-3.0.
+
+This program comes with no warranty.
+
+## Trademarks
+
+Meshtastic® is a registered trademark of Meshtastic LLC. Meshtastic software components are
+released under various licenses, see GitHub for details. No warranty is provided - use at
+your own risk.
+
+stik.cc is not affiliated with or endorsed by the Meshtastic project.

@@ -1,0 +1,9 @@
+<!-- Full-bleed version for systems that crop icons to their own shape: the mark stays inside the
+     central safe circle. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0f7b6c"/>
+  <g transform="translate(256 256) scale(15) translate(-12 -12)" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+    <circle cx="12" cy="12" r="2.2" fill="#fff" stroke="none"/>
+    <path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>
+  </g>
+</svg>

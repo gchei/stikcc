@@ -1,0 +1,104 @@
+name: CI
+
+# Runs the tests, then builds what stik.cc serves from this repository alone: the
+# wasm node from the pinned meshtastic/firmware commit plus patches/, and the
+# static site around it. Nothing is deployed; the built site is kept as a
+# downloadable artifact for two weeks.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The firmware commit the patches in patches/ apply to. See patches/README.md.
+  FIRMWARE_REF: e14849a2b8e899a82bdfe4374418593d34cf8844
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout site
+        uses: actions/checkout@v7
+
+      - name: Checkout firmware (${{ env.FIRMWARE_REF }})
+        uses: actions/checkout@v7
+        with:
+          repository: meshtastic/firmware
+          ref: ${{ env.FIRMWARE_REF }}
+          submodules: recursive
+          path: firmware
+
+      - name: Apply patches
+        working-directory: firmware
+        run: >
+          git -c user.name=ci -c user.email=ci@example.invalid am
+          ../patches/firmware-pki-identity.patch
+          ../patches/firmware-browser-node.patch
+          ../patches/firmware-host-sleep.patch
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install site deps
+        run: pnpm install --frozen-lockfile
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.x"
+
+      - name: Install PlatformIO
+        run: pip install -U platformio
+
+      # PlatformIO's downloaded platform, framework and toolchain packages
+      # (platform-wasm, framework-portduino, ...), keyed on the firmware commit.
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.platformio
+          key: pio-wasm-${{ env.FIRMWARE_REF }}
+          restore-keys: pio-wasm-
+
+      - name: Setup Emscripten SDK
+        uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: 6.0.1
+          actions-cache-folder: emsdk-cache
+
+      - name: Build wasm node (pio run -e native-wasm)
+        working-directory: firmware
+        run: platformio run -e native-wasm
+
+      - name: Assemble static site
+        env:
+          FW: ${{ github.workspace }}/firmware
+        run: pnpm run build:site
+
+      - name: Keep the built site
+        uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: _site
+          retention-days: 14

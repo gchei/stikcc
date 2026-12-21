@@ -106,7 +106,7 @@ async function pump() {
   if (!running) return;
   try {
     await Module.ccall("wasm_loop_once", "number", [], [], { async: true });
-    transport.pumpBetweenTicks(); // feed queued ToRadio + drain FromRadio — between ticks
+    await transport.pumpBetweenTicks(); // feed queued ToRadio + drain FromRadio — between ticks
     setTimeout(pump, 5);
   } catch (e) {
     console.error(e);

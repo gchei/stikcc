@@ -3,6 +3,11 @@
 //
 //   node tools/serve.mjs [port]   ->   http://localhost:8080/web/
 //
+// It serves the whole repo, so it answers this computer only: it listens on the
+// loopback addresses, answers only requests addressed to localhost (a web page can't
+// reach it by pointing its own domain at 127.0.0.1), and never serves hidden files
+// or folders such as .git.
+//
 // COOP/COEP are sent so SharedArrayBuffer is available if a future build ever
 // needs it; they don't affect WebUSB. Override with COOP_COEP=0 if they get in
 // the way (e.g. loading cross-origin assets).
@@ -31,9 +36,22 @@ const MIME = {
   ".svg": "image/svg+xml",
 };
 
-const server = createServer(async (req, res) => {
+// The names a browser on this computer uses for it.
+const LOCAL_NAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+async function handle(req, res) {
   try {
+    const name = (req.headers.host ?? "").replace(/:\d+$/, "").toLowerCase();
+    if (!LOCAL_NAMES.has(name)) {
+      res.writeHead(403).end("forbidden");
+      return;
+    }
     let path = decodeURIComponent(new URL(req.url, "http://localhost").pathname);
+    // Never serve hidden files or folders (.git, .env, ...): "not found", not "forbidden".
+    if (path.split("/").some((part) => part.startsWith("."))) {
+      res.writeHead(404).end("not found");
+      return;
+    }
     if (path === "/") path = "/web/index.html";
     // Prevent path traversal outside ROOT.
     const filePath = normalize(join(ROOT, path));
@@ -64,9 +82,23 @@ const server = createServer(async (req, res) => {
       console.error(e);
     }
   }
-});
+}
 
-server.listen(PORT, () => {
-  console.log(`serving ${ROOT}`);
-  console.log(`open  http://localhost:${PORT}/web/   (Chromium, for WebUSB)`);
-});
+/** Listens on one address; resolves with the port (useful when PORT is 0). */
+function listen(host, port) {
+  return new Promise((resolve, reject) => {
+    const server = createServer(handle);
+    server.once("error", reject);
+    server.listen(port, host, () => resolve(server.address().port));
+  });
+}
+
+// Loopback only, IPv4 and IPv6: "localhost" may resolve to either.
+const port = await listen("127.0.0.1", PORT);
+try {
+  await listen("::1", port);
+} catch (e) {
+  if (e.code !== "EADDRNOTAVAIL" && e.code !== "EAFNOSUPPORT") throw e; // no IPv6 here
+}
+console.log(`serving ${ROOT} to this computer only`);
+console.log(`open  http://localhost:${port}/web/   (Chromium, for WebUSB)`);

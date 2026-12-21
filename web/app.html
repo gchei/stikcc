@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1a1d23" media="(prefers-color-scheme: dark)" />
+    <title>stik.cc</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./img/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./app.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="2.2" />
+          <path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" />
+        </svg>
+        <span id="appName">stik.cc</span>
+      </div>
+      <div class="topbar-right">
+        <span id="meChip" class="me-chip" hidden></span>
+        <span id="statusPill" class="pill" data-kind="idle">Not connected</span>
+        <button id="radioBtn" class="icon-btn" type="button" aria-label="Radio and packets" title="Radio and packets" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="9" r="1.8" />
+            <path d="M8.6 5.6a4.8 4.8 0 0 0 0 6.8M15.4 5.6a4.8 4.8 0 0 1 0 6.8M5.8 2.8a8.8 8.8 0 0 0 0 12.4M18.2 2.8a8.8 8.8 0 0 1 0 12.4" />
+            <path d="M12 11.5 8.5 21.5M12 11.5l3.5 10M9.6 18.5h4.8" />
+          </svg>
+        </button>
+        <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings" title="Settings" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Z" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <div id="banner" class="banner" role="status" hidden></div>
+
+    <main>
+      <section id="connectView" class="screen" hidden>
+        <div class="card onboard">
+          <h1>Join the neighborhood mesh</h1>
+          <p class="lead">Message your neighbors by radio. No internet or cell service needed.</p>
+          <ol class="onboard-steps">
+            <li class="onboard-step">
+              <div class="art">
+                <svg viewBox="0 0 220 140" aria-hidden="true">
+                  <rect class="a-line a-surface" x="24" y="20" width="110" height="76" rx="6" />
+                  <rect class="a-soft" x="31" y="27" width="96" height="62" rx="2" />
+                  <rect class="a-surface" x="38" y="36" width="44" height="10" rx="5" />
+                  <rect class="a-accent" x="76" y="52" width="44" height="10" rx="5" />
+                  <rect class="a-surface" x="38" y="68" width="32" height="10" rx="5" />
+                  <path class="a-line a-surface" d="M8 96h144l6 10c1 2 0 4-2 4H4c-2 0-3-2-2-4Z" />
+                  <rect class="a-ink" x="151" y="99" width="3.5" height="6" rx="1" />
+                  <rect class="a-metal" x="166" y="97" width="18" height="10" rx="1" />
+                  <rect class="a-surface" x="170" y="100" width="3" height="2" />
+                  <rect class="a-surface" x="177" y="100" width="3" height="2" />
+                  <rect class="a-accent" x="182" y="94" width="34" height="16" rx="4" />
+                  <circle class="a-led" cx="191" cy="102" r="2" />
+                  <rect class="a-metal" x="207" y="86" width="9" height="9" rx="1" />
+                  <rect class="a-ink" x="208.5" y="38" width="6" height="50" rx="3" />
+                  <path class="a-arrow" d="M206 126h-38m6-5-6 5 6 5" />
+                </svg>
+              </div>
+              <p><span class="step-num">1</span> Plug in your LoRa USB stick</p>
+            </li>
+            <li class="onboard-step">
+              <div class="art button-art">
+                <button id="connectBtn" class="btn primary cta" type="button">Connect USB stick</button>
+              </div>
+              <p><span class="step-num">2</span> Click this button</p>
+            </li>
+            <li class="onboard-step">
+              <div class="art">
+                <svg viewBox="0 0 220 140" aria-hidden="true">
+                  <rect class="a-shadow" x="21" y="18" width="182" height="112" rx="8" />
+                  <rect class="a-line a-surface" x="18" y="14" width="182" height="112" rx="8" />
+                  <text class="a-title" x="30" y="34"><tspan id="pickerHost">This site</tspan> wants to connect</text>
+                  <rect class="a-frame" x="30" y="44" width="158" height="44" rx="4" />
+                  <rect class="a-soft" x="32" y="46" width="154" height="19" rx="3" />
+                  <text class="a-item" x="40" y="59">USB2.0-SPI</text>
+                  <rect class="a-faint" x="40" y="73" width="64" height="6" rx="3" />
+                  <rect class="a-frame a-surface" x="94" y="99" width="44" height="18" rx="9" />
+                  <text class="a-btn" x="116" y="111">Cancel</text>
+                  <rect class="a-accent" x="144" y="99" width="44" height="18" rx="9" />
+                  <text class="a-btn a-on-accent" x="166" y="111">Connect</text>
+                  <path class="a-ink a-cursor" transform="translate(110 54)" d="M0 0v15l4-3.6 2.9 6 2.4-1.1-2.8-5.8H12Z" />
+                </svg>
+              </div>
+              <p><span class="step-num">3</span> Select it in the window that pops up, then click Connect</p>
+            </li>
+          </ol>
+          <p id="connectError" class="error" role="alert" hidden></p>
+          <p id="browserWarn" class="error" hidden>
+            This page only works in Chrome, Edge, Brave, Vivaldi, Opera, or another Chromium-based browser. Safari,
+            Firefox and iPhones can't talk to USB devices.
+          </p>
+          <p class="privacy">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="5" y="10.5" width="14" height="10" rx="2" />
+              <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" />
+            </svg>
+            <span><strong>Privacy:</strong> All messages stay on your browser. They are never uploaded to the internet.</span>
+          </p>
+          <p id="installLink" class="install-link">
+            <a href="./install.html">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" />
+              </svg>
+              Install stik.cc as an app
+            </a>
+          </p>
+        </div>
+      </section>
+
+      <section id="bootView" class="screen" hidden>
+        <div class="card center">
+          <div class="spinner" aria-hidden="true"></div>
+          <h2 id="bootTitle">Starting your node…</h2>
+          <p id="bootDetail" class="muted"></p>
+        </div>
+      </section>
+
+      <section id="setupView" class="screen" hidden>
+        <form id="setupForm" class="card" novalidate>
+          <h1>Set up your node</h1>
+          <p class="lead">Choose how you appear to neighbors. You can change this later in Settings.</p>
+          <label class="field">
+            <span>Your name</span>
+            <input id="setupLong" autocomplete="off" placeholder="e.g. Sam on Elm St" />
+            <small>Up to 24 characters.</small>
+          </label>
+          <label class="field">
+            <span>Short name</span>
+            <input id="setupShort" autocomplete="off" placeholder="e.g. SAM" />
+            <small>Up to 4 characters, shown where space is tight.</small>
+          </label>
+          <label class="field">
+            <span>Region</span>
+            <select id="setupRegion"></select>
+            <small>Sets which radio frequencies your stick may use. Pick where you are.</small>
+          </label>
+          <p id="setupError" class="error" role="alert" hidden></p>
+          <button class="btn primary large" type="submit">Save and go online</button>
+          <p class="alt-action muted">
+            Moving from another computer or browser?
+            <button id="setupRestoreBtn" class="link-btn" type="button">Restore from a backup</button>
+          </p>
+        </form>
+      </section>
+
+      <section id="appView" class="app" data-pane="list" hidden>
+        <aside class="sidebar">
+          <section>
+            <div class="section-head">
+              <h2 class="section-title">Direct messages</h2>
+              <button id="newDmBtn" class="icon-btn small" type="button" aria-label="New direct message" title="New direct message">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              </button>
+            </div>
+            <ul id="dmList" class="list"></ul>
+            <p id="dmEmpty" class="empty" hidden>No direct messages yet. Pick a node below to start one.</p>
+          </section>
+          <section>
+            <div class="section-head">
+              <h2 class="section-title">Channels</h2>
+              <button id="addChannelBtn" class="icon-btn small" type="button" aria-label="Add a channel" title="Add a channel">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+              </button>
+            </div>
+            <ul id="channelList" class="list"></ul>
+          </section>
+          <section>
+            <h2 class="section-title">Nodes on the mesh <span id="peopleCount" class="count"></span></h2>
+            <ul id="peopleList" class="list"></ul>
+            <p id="peopleEmpty" class="empty" hidden>
+              No nodes heard yet. Nodes announce themselves when they start up and every few hours after that.
+            </p>
+          </section>
+        </aside>
+        <section class="chat">
+          <header class="chat-head">
+            <button id="backBtn" class="icon-btn back" type="button" aria-label="Back to the list">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6" /></svg>
+            </button>
+            <div class="chat-head-text">
+              <h2 id="chatTitle"></h2>
+              <p id="chatSub" class="muted"></p>
+            </div>
+            <button id="infoBtn" class="icon-btn head-end" type="button" aria-label="Details" title="Details">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M12 11v6M12 7.5v.01" />
+              </svg>
+            </button>
+          </header>
+          <div id="messages" class="messages" aria-live="polite"></div>
+          <div id="reactPicker" class="react-picker" popover aria-label="React with"></div>
+          <div id="replyBar" class="reply-bar" hidden>
+            <div class="reply-bar-text">
+              <span class="reply-head"
+                ><strong id="replyWho"></strong><span id="replyWhere" class="muted"> · everyone in this channel sees your reply</span></span
+              >
+              <span id="replyText" class="reply-text"></span>
+            </div>
+            <button id="replyCancelBtn" class="icon-btn" type="button" aria-label="Cancel reply" title="Cancel reply (Esc)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+          <form id="composer" class="composer">
+            <input id="msgInput" autocomplete="off" placeholder="Message" aria-label="Message" />
+            <span id="byteCount" class="byte-count" hidden></span>
+            <button id="sendBtn" class="btn primary" type="submit">Send</button>
+          </form>
+        </section>
+      </section>
+    </main>
+
+    <dialog id="settingsDlg" class="dialog" aria-labelledby="settingsTitle">
+      <form method="dialog" class="dialog-head">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </form>
+      <div class="dialog-body">
+        <section>
+          <h3>Your node</h3>
+          <p class="muted">Node ID <span id="setId" class="mono"></span></p>
+          <label class="field"><span>Name</span><input id="setLong" autocomplete="off" /></label>
+          <label class="field"><span>Short name</span><input id="setShort" autocomplete="off" /></label>
+          <div class="row">
+            <button id="saveNameBtn" class="btn" type="button">Save name</button>
+            <small class="muted">The node restarts for a few seconds to save it.</small>
+          </div>
+        </section>
+        <section>
+          <h3>Radio</h3>
+          <label class="field"><span>Region</span><select id="setRegion"></select></label>
+          <div class="row"><button id="saveRegionBtn" class="btn" type="button">Apply region</button></div>
+          <label class="field">
+            <span>Modem preset</span>
+            <select id="setPreset"></select>
+            <small>
+              Everyone you want to reach must use the same preset. Longer presets reach farther but send more slowly.
+              The node restarts for a few seconds to apply it.
+            </small>
+          </label>
+          <div class="row"><button id="savePresetBtn" class="btn" type="button">Apply preset</button></div>
+          <label class="field">
+            <span>Role</span>
+            <select id="setRole"></select>
+            <small id="roleHelp"></small>
+          </label>
+          <div class="row"><button id="saveRoleBtn" class="btn" type="button">Apply role</button></div>
+          <label class="field">
+            <span>Announce this node</span>
+            <select id="setAnnounce"></select>
+            <small id="announceHelp"></small>
+          </label>
+          <p id="radioInfo" class="muted"></p>
+        </section>
+        <section>
+          <h3>Backup</h3>
+          <p class="muted">
+            Your node lives in this browser, not on the stick: its name, keys, contacts and chats. Back it up to move
+            it to another computer or browser, or to get it back if this browser's data is cleared.
+          </p>
+          <div class="row">
+            <button id="backupBtn" class="btn" type="button">Download backup</button>
+            <button id="restoreBtn" class="btn" type="button">Restore from backup…</button>
+          </div>
+          <p class="note">
+            Keep backup files private: they hold your node's private key, which can read your direct messages. Use a
+            backup on one computer at a time, or neighbors will see two of you.
+          </p>
+          <p id="storageInfo" class="muted"></p>
+        </section>
+        <details>
+          <summary>Advanced</summary>
+          <label class="field">
+            <span>USB radio adapter</span>
+            <select id="setAdapter"></select>
+            <small>All CH341 radio sticks look the same over USB, so choose yours here. Used from the next connect.</small>
+          </label>
+          <div class="row"><button id="reconnectBtn" class="btn" type="button">Reconnect now</button></div>
+          <h4 class="subhead">Keys</h4>
+          <p class="muted">Other nodes use your public key to send you direct messages that only you can read.</p>
+          <div class="key-field">
+            <span class="key-label" id="pubKeyLabel">Public key</span>
+            <div class="key-row">
+              <code id="pubKey" class="key-value" aria-labelledby="pubKeyLabel"></code>
+              <button id="copyPubKeyBtn" class="icon-btn" type="button" aria-label="Copy public key" title="Copy">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="9" y="9" width="11" height="11" rx="2" />
+                  <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div class="key-field">
+            <span class="key-label" id="privKeyLabel">Private key</span>
+            <div class="key-row">
+              <code id="privKey" class="key-value" aria-labelledby="privKeyLabel"></code>
+              <button
+                id="togglePrivKeyBtn"
+                class="icon-btn eye-toggle"
+                type="button"
+                aria-pressed="false"
+                aria-label="Show private key"
+                title="Show"
+              >
+                <svg class="eye-show" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <svg class="eye-hide" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                  <path d="M4 4l16 16" />
+                </svg>
+              </button>
+            </div>
+            <small>Never share it. Anyone with it can read your direct messages and pretend to be your node.</small>
+          </div>
+          <h4 class="subhead">Factory reset</h4>
+          <p class="muted">
+            Erase this node from this browser and set it up again from the start, with new keys and a new node ID.
+          </p>
+          <div class="row"><button id="resetBtn" class="btn danger" type="button">Factory reset…</button></div>
+        </details>
+        <details id="diagDetails">
+          <summary>Diagnostics</summary>
+          <p class="muted">The firmware's log, newest last. Copy it if you need help.</p>
+          <pre id="logView" class="log"></pre>
+          <div class="row"><button id="copyLogBtn" class="btn" type="button">Copy log</button></div>
+        </details>
+        <section class="row end">
+          <button id="disconnectBtn" class="btn" type="button">Disconnect stick</button>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog id="radioDlg" class="dialog wide" aria-labelledby="radioTitle">
+      <form method="dialog" class="dialog-head">
+        <h2 id="radioTitle">Radio</h2>
+        <button class="icon-btn" aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </form>
+      <div class="dialog-body">
+        <section>
+          <div id="radioStats" class="stat-grid"></div>
+          <p id="radioSetup" class="muted radio-setup"></p>
+          <p class="fine">
+            SNR is how far a signal stands above the background noise; it decides whether a packet can be read.
+            RSSI is its raw strength. A packet is <em>damaged</em> when the radio caught it but it was too garbled to
+            read, usually because it was too weak or two nodes sent at once.
+          </p>
+        </section>
+        <section>
+          <h3>Heard directly</h3>
+          <p class="muted">
+            The nodes whose radios reach yours: senders heard first-hand, and the relays that pass other packets on
+            to you. Relays are known only by the last two characters of their ID.
+          </p>
+          <div class="table-wrap">
+            <table class="data-table" aria-label="Nodes heard directly">
+              <thead>
+                <tr><th>Node</th><th class="num">Packets</th><th class="num">Last SNR</th><th class="num">Best SNR</th><th class="num">Last RSSI</th><th>Last heard</th></tr>
+              </thead>
+              <tbody id="linkRows"></tbody>
+            </table>
+          </div>
+          <p id="linkEmpty" class="empty" hidden>Nothing heard yet.</p>
+        </section>
+        <section>
+          <h3>Traceroute</h3>
+          <p class="muted">
+            Sends a request to a node and shows each radio that passes it on, there and back, with how well each one
+            heard the one before it. Waits up to 30 seconds for an answer.
+          </p>
+          <form id="traceForm" class="trace-form" novalidate>
+            <input
+              id="traceTo"
+              list="traceToList"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Node name or ID, like !1a2b3c4d"
+              aria-label="Node to trace"
+            />
+            <datalist id="traceToList"></datalist>
+            <button id="traceBtn" class="btn primary" type="submit">Start</button>
+          </form>
+          <p id="traceError" class="error" role="alert" hidden></p>
+          <div id="traceResults" class="trace-results" aria-live="polite"></div>
+        </section>
+        <section>
+          <div class="section-head packets-head">
+            <h3>Packets</h3>
+            <div class="row">
+              <select id="packetFilter" aria-label="Which packets to show">
+                <option value="all">All</option>
+                <option value="rx">Received</option>
+                <option value="tx">Sent and relayed</option>
+                <option value="bad">Damaged</option>
+              </select>
+              <button id="pausePacketsBtn" class="btn" type="button" aria-pressed="false">Pause</button>
+              <button id="clearPacketsBtn" class="btn" type="button">Clear</button>
+              <button id="copyPacketsBtn" class="btn" type="button">Copy</button>
+            </div>
+          </div>
+          <p class="muted">
+            The last 250 packets your radio heard or sent, newest first, including packets between other nodes
+            and on channels you don't have.
+          </p>
+          <div class="table-wrap packets">
+            <table class="data-table" aria-label="Packets">
+              <thead>
+                <tr><th>Time</th><th>From</th><th>To</th><th>Type</th><th class="num">SNR</th><th class="num">RSSI</th><th class="num">Hops</th><th>Via</th></tr>
+              </thead>
+              <tbody id="packetRows"></tbody>
+            </table>
+          </div>
+          <p id="packetEmpty" class="empty" hidden></p>
+        </section>
+      </div>
+    </dialog>
+
+    <dialog id="dmDlg" class="dialog small" aria-labelledby="dmDlgTitle">
+      <form id="dmForm" class="dialog-body" novalidate>
+        <h3 id="dmDlgTitle">New direct message</h3>
+        <label class="field">
+          <span>To</span>
+          <input id="dmTo" list="dmToList" autocomplete="off" spellcheck="false" placeholder="Name or node ID" />
+          <datalist id="dmToList"></datalist>
+          <small>Start typing a name or node ID, like !1a2b3c4d, and pick from the list.</small>
+        </label>
+        <label class="field">
+          <span>Message</span>
+          <input id="dmText" autocomplete="off" />
+        </label>
+        <p id="dmError" class="error" role="alert" hidden></p>
+        <div class="row end">
+          <button id="dmCancelBtn" class="btn" type="button">Cancel</button>
+          <button class="btn primary" type="submit">Send</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="channelDlg" class="dialog small" aria-labelledby="channelDlgTitle">
+      <form id="channelForm" class="dialog-body" novalidate>
+        <h3 id="channelDlgTitle">Add a channel</h3>
+        <p class="muted">
+          A channel is a group chat. Everyone using the same channel name and key can read it and send to it.
+        </p>
+        <label class="field">
+          <span>Name</span>
+          <input id="chName" autocomplete="off" spellcheck="false" placeholder="e.g. ElmStreet" />
+          <small>Up to 11 characters. It must match exactly what the others use.</small>
+        </label>
+        <div class="field">
+          <span id="chKeyLabel">Secured with</span>
+          <div class="seg" role="radiogroup" aria-labelledby="chKeyLabel">
+            <label><input type="radio" name="chKeyKind" value="key" checked /> Key</label>
+            <label><input type="radio" name="chKeyKind" value="password" /> Password</label>
+          </div>
+          <input id="chKey" class="mono-input" autocomplete="off" spellcheck="false" aria-labelledby="chKeyLabel" />
+          <small id="chKeyHelp"></small>
+        </div>
+        <p id="chKeyWarn" class="note" hidden></p>
+        <p id="chError" class="error" role="alert" hidden></p>
+        <div class="row end">
+          <button id="chCancelBtn" class="btn" type="button">Cancel</button>
+          <button id="chSaveBtn" class="btn primary" type="submit">Add channel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="channelInfoDlg" class="dialog small" aria-labelledby="chInfoTitle">
+      <div class="dialog-body">
+        <h3 id="chInfoTitle"></h3>
+        <p id="chInfoSub" class="muted"></p>
+        <div class="key-field">
+          <span class="key-label" id="chInfoKeyLabel">Key</span>
+          <div class="key-row">
+            <code id="chInfoKey" class="key-value" aria-labelledby="chInfoKeyLabel"></code>
+            <button id="copyChannelKeyBtn" class="icon-btn" type="button" aria-label="Copy channel key" title="Copy">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="9" y="9" width="11" height="11" rx="2" />
+                <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+              </svg>
+            </button>
+          </div>
+          <small id="chInfoKeyNote"></small>
+        </div>
+        <p id="chRemoveNote" class="error" hidden>
+          Remove this channel? Your node stops using it, and its messages in this browser are deleted.
+        </p>
+        <div class="row end">
+          <button id="removeChannelBtn" class="btn danger" type="button" hidden>Remove channel</button>
+          <button id="chInfoCloseBtn" class="btn" type="button">Close</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="dmInfoDlg" class="dialog small" aria-labelledby="dmInfoTitle">
+      <div class="dialog-body">
+        <h3 id="dmInfoTitle"></h3>
+        <p id="dmInfoSub" class="muted"></p>
+        <p id="dmInfoHeard"></p>
+        <div class="key-field">
+          <span class="key-label" id="dmInfoKeyLabel">Their public key</span>
+          <code id="dmInfoKey" class="key-value" aria-labelledby="dmInfoKeyLabel"></code>
+          <small id="dmInfoKeyNote"></small>
+        </div>
+        <p id="dmDeleteNote" class="error" hidden></p>
+        <div class="row end">
+          <button id="deleteDmBtn" class="btn danger" type="button">Delete conversation</button>
+          <button id="dmInfoCloseBtn" class="btn" type="button" autofocus>Close</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="resetDlg" class="dialog small" aria-labelledby="resetTitle">
+      <div class="dialog-body">
+        <h3 id="resetTitle">Factory reset this node?</h3>
+        <p id="resetSummary"></p>
+        <p class="muted">
+          You then set it up again from the start. It makes new keys, so it gets a new node ID: neighbors will see a
+          new node, and the people you message get your new key before direct messages work again.
+        </p>
+        <p class="note">
+          This can't be undone. To keep a way back,
+          <button id="resetBackupBtn" class="link-btn" type="button">download a backup first</button>.
+        </p>
+        <div class="row end">
+          <button id="resetCancelBtn" class="btn" type="button" autofocus>Cancel</button>
+          <button id="resetConfirmBtn" class="btn danger" type="button">Erase and reset</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="restoreDlg" class="dialog small" aria-labelledby="restoreTitle">
+      <div class="dialog-body">
+        <h3 id="restoreTitle">Restore this node?</h3>
+        <p id="restoreSummary"></p>
+        <p class="muted">
+          This replaces the node in this browser, including its name, keys, contacts and chats. To keep the current
+          node, download a backup of it first.
+        </p>
+        <div class="row end">
+          <button id="restoreCancelBtn" class="btn" type="button">Cancel</button>
+          <button id="restoreConfirmBtn" class="btn danger" type="button">Replace and restart</button>
+        </div>
+      </div>
+    </dialog>
+    <input id="restoreFile" type="file" accept=".json,application/json" hidden />
+
+    <div id="toast" class="toast" role="status" hidden></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

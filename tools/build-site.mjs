@@ -5,7 +5,8 @@
 //   1. Bundles @meshtastic/core (+ browser shims) -> _site/dist/meshtastic-core.js
 //   2. Bundles each page module, inlining every ../src and ../wasm import, so the
 //      output is self-contained (no path escapes _site/) -> _site/<page>.js
-//   3. Copies the HTML (index = the full node) and stages the compiled wasm node
+//   3. Copies the HTML (index = the neighborhood app, debug = upstream's full-node
+//      page) and stages the compiled wasm node
 //      (meshnode.{mjs,wasm}) into _site/dist/.
 //
 // Everything is relative, so the result serves correctly from a project-pages
@@ -17,7 +18,8 @@
 // a sibling ../firmware checkout, then this repo's web/dist/. Build it first with
 // `pio run -e native-wasm` (CI) or `./wasm/build_node.sh` (local).
 import * as esbuild from "esbuild";
-import { rm, mkdir, copyFile, writeFile, access } from "node:fs/promises";
+import { rm, mkdir, copyFile, writeFile, readFile, access } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -65,6 +67,23 @@ const keepDistExternal = {
   },
 };
 
+// Not icons/: Apache's stock config aliases /icons/ to its own images, which .htaccess can't undo.
+const ICONS = ["img/icon.svg", "img/icon-192.png", "img/icon-512.png", "img/icon-maskable-512.png"];
+// What the app needs to start with no connection: the service worker keeps these.
+const OFFLINE_FILES = [
+  "./",
+  "index.html",
+  "install.html",
+  "manifest.webmanifest",
+  "app.css",
+  "app.js",
+  "install.js",
+  ...ICONS,
+  "dist/meshtastic-core.js",
+  "dist/meshnode.mjs",
+  "dist/meshnode.wasm",
+];
+
 async function main() {
   const wasmDir = await findWasm();
   await rm(SITE, { recursive: true, force: true });
@@ -91,7 +110,13 @@ async function main() {
 
   // 2) Page bundles (inline ../src + ../wasm; keep dist/* external).
   await esbuild.build({
-    entryPoints: [join(WEB, "meshnode.js"), join(WEB, "meshnode-api.js"), join(WEB, "probe.js")],
+    entryPoints: [
+      join(WEB, "app.js"),
+      join(WEB, "install.js"),
+      join(WEB, "meshnode.js"),
+      join(WEB, "meshnode-api.js"),
+      join(WEB, "probe.js"),
+    ],
     bundle: true,
     format: "esm",
     platform: "browser",
@@ -105,14 +130,38 @@ async function main() {
     logLevel: "info",
   });
 
-  // 3) HTML — index = the full node; probe + SDK pages alongside.
-  for (const f of ["index.html", "probe.html", "meshnode-api.html"]) {
-    await copyFile(join(WEB, f), join(SITE, f));
+  // 3) HTML + CSS. index = the neighborhood app (web/app.html); upstream's full-node
+  // page moves to debug.html, with the probe + SDK pages alongside.
+  const pages = [
+    ["app.html", "index.html"],
+    ["install.html", "install.html"],
+    ["manifest.webmanifest", "manifest.webmanifest"],
+    ["app.css", "app.css"],
+    ["index.html", "debug.html"],
+    ["probe.html", "probe.html"],
+    ["meshnode-api.html", "meshnode-api.html"],
+  ];
+  for (const [from, to] of pages) {
+    await copyFile(join(WEB, from), join(SITE, to));
   }
+
+  await mkdir(join(SITE, "img"), { recursive: true });
+  for (const f of ICONS) await copyFile(join(WEB, f), join(SITE, f));
 
   // 4) Stage the compiled wasm node.
   await copyFile(join(wasmDir, "meshnode.mjs"), join(DIST, "meshnode.mjs"));
   await copyFile(join(wasmDir, "meshnode.wasm"), join(DIST, "meshnode.wasm"));
+
+  // 4b) The offline service worker, told which files to keep and versioned by their contents,
+  // so a deploy that changes any of them installs a fresh copy.
+  const hash = createHash("sha256");
+  for (const f of OFFLINE_FILES) hash.update(await readFile(join(SITE, f === "./" ? "index.html" : f)));
+  const sw = await readFile(join(WEB, "sw.js"), "utf8");
+  const filled = sw
+    .replace('const VERSION = "dev";', `const VERSION = "${hash.digest("hex").slice(0, 16)}";`)
+    .replace("const FILES = [];", `const FILES = ${JSON.stringify(OFFLINE_FILES)};`);
+  if (filled === sw || !filled.includes("const FILES = [\"")) throw new Error("sw.js: VERSION/FILES placeholders not found");
+  await writeFile(join(SITE, "sw.js"), filled);
 
   // 5) deploy-pages serves the artifact as-is, but .nojekyll is belt-and-braces.
   await writeFile(join(SITE, ".nojekyll"), "");

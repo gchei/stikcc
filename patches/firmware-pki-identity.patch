@@ -1,0 +1,186 @@
+From bfe41f1c05e05ec016671f04b1a4eacd3691a5d0 Mon Sep 17 00:00:00 2001
+From: gchei <219354419+gchei@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 00:15:47 +0000
+Subject: [PATCH] wasm: keep node number tied to the PKI key (backport of
+ #11426)
+
+Cherry-pick of 389559bddb104e3c9b8cf337dffb2c9d3ec2f71c (meshtastic/firmware
+PR #11426) onto e14849a. NodeDB::ensurePkiIdentity() mints the key when the
+first region is set and moves my_node_num with it (my_node_num ==
+crc32(public_key)), so receivers' first-contact check accepts our NodeInfo.
+
+Conflict in AdminModule::handleSetConfig resolved by hand: the first-region
+block also persists SEGMENT_DEVICESTATE | SEGMENT_NODEDATABASE, and the later
+assignment uses |= so those segments survive. test/test_admin_radio kept at
+the pinned version.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ src/graphics/draw/MenuHandler.cpp             |  5 ++--
+ .../InkHUD/Applets/System/Menu/MenuApplet.cpp |  5 ++--
+ src/mesh/NodeDB.cpp                           | 24 ++++++++++++++++---
+ src/mesh/NodeDB.h                             |  4 ++++
+ src/modules/AdminModule.cpp                   |  9 ++++---
+ .../portduino/wasm/portduino_glue_wasm.cpp    | 13 +++++-----
+ 6 files changed, 44 insertions(+), 16 deletions(-)
+
+diff --git a/src/graphics/draw/MenuHandler.cpp b/src/graphics/draw/MenuHandler.cpp
+index 0f4d8d7..87927d8 100644
+--- a/src/graphics/draw/MenuHandler.cpp
++++ b/src/graphics/draw/MenuHandler.cpp
+@@ -202,8 +202,9 @@ static void applyLoraRegion(meshtastic_Config_LoRaConfig_RegionCode region, bool
+     }
+     auto changes = SEGMENT_CONFIG;
+ #if !(MESHTASTIC_EXCLUDE_PKI_KEYGEN || MESHTASTIC_EXCLUDE_PKI)
+-    if (crypto) {
+-        crypto->ensurePkiKeys(config.security, owner);
++    // Minting the key moves our node num with it, and nothing reboots on this path to repair it later.
++    if (nodeDB->ensurePkiIdentity()) {
++        changes |= SEGMENT_DEVICESTATE | SEGMENT_NODEDATABASE;
+     }
+ #endif
+     initRegion();
+diff --git a/src/graphics/niche/InkHUD/Applets/System/Menu/MenuApplet.cpp b/src/graphics/niche/InkHUD/Applets/System/Menu/MenuApplet.cpp
+index 288dc00..9ce116d 100644
+--- a/src/graphics/niche/InkHUD/Applets/System/Menu/MenuApplet.cpp
++++ b/src/graphics/niche/InkHUD/Applets/System/Menu/MenuApplet.cpp
+@@ -274,8 +274,9 @@ static void applyLoRaRegion(meshtastic_Config_LoRaConfig_RegionCode region)
+     auto changes = SEGMENT_CONFIG;
+ 
+ #if !(MESHTASTIC_EXCLUDE_PKI_KEYGEN || MESHTASTIC_EXCLUDE_PKI)
+-    if (crypto) {
+-        crypto->ensurePkiKeys(config.security, owner);
++    // Minting the key moves our node num with it, and the reboot below only re-derives after the save.
++    if (nodeDB->ensurePkiIdentity()) {
++        changes |= SEGMENT_DEVICESTATE | SEGMENT_NODEDATABASE;
+     }
+ #endif
+ 
+diff --git a/src/mesh/NodeDB.cpp b/src/mesh/NodeDB.cpp
+index 05d36c8..c21a780 100644
+--- a/src/mesh/NodeDB.cpp
++++ b/src/mesh/NodeDB.cpp
+@@ -3708,14 +3708,32 @@ bool NodeDB::createNewIdentity()
+ 
+     myNodeInfo.my_node_num = newNodeNum;
+ 
++    // The number has moved, so the caller must persist it whatever happens next. Returning false here
++    // would leave the new key saved against the old number, which is the break this exists to prevent.
+     meshtastic_NodeInfoLite *info = getOrCreateMeshNode(getNodeNum());
+-    if (!info)
+-        return false;
+-    TypeConversions::CopyUserToNodeInfoLite(info, owner);
++    if (info)
++        TypeConversions::CopyUserToNodeInfoLite(info, owner);
++    else
++        LOG_ERROR("No room for our own node 0x%08x, identity moved without a self record", newNodeNum);
+ 
+     return true;
+ }
+ 
++bool NodeDB::ensurePkiIdentity()
++{
++#if !(MESHTASTIC_EXCLUDE_PKI_KEYGEN || MESHTASTIC_EXCLUDE_PKI)
++    // A failed or declined keygen leaves the existing key, and so the existing node num, untouched.
++    if (!crypto || !crypto->ensurePkiKeys(config.security, owner))
++        return false;
++
++    // ensurePkiKeys() writes key material only, so my_node_num is still the stale MAC-derived value.
++    // createNewIdentity() early-returns when the key, and so the node num, did not actually change.
++    return createNewIdentity();
++#else
++    return false;
++#endif
++}
++
+ bool NodeDB::backupPreferences(meshtastic_AdminMessage_BackupLocation location)
+ {
+     bool success = false;
+diff --git a/src/mesh/NodeDB.h b/src/mesh/NodeDB.h
+index b7f3d7f..8793119 100644
+--- a/src/mesh/NodeDB.h
++++ b/src/mesh/NodeDB.h
+@@ -457,6 +457,10 @@ class NodeDB
+ 
+     bool createNewIdentity();
+ 
++    /// Mint the identity keypair outside the boot path and re-seat my_node_num == crc32(public_key).
++    /// @return true if my_node_num moved; the caller must then also persist SEGMENT_DEVICESTATE | SEGMENT_NODEDATABASE.
++    bool ensurePkiIdentity();
++
+     bool backupPreferences(meshtastic_AdminMessage_BackupLocation location);
+     bool restorePreferences(meshtastic_AdminMessage_BackupLocation location,
+                             int restoreWhat = SEGMENT_CONFIG | SEGMENT_MODULECONFIG | SEGMENT_DEVICESTATE | SEGMENT_CHANNELS);
+diff --git a/src/modules/AdminModule.cpp b/src/modules/AdminModule.cpp
+index 8bcfcd8..9d4451b 100644
+--- a/src/modules/AdminModule.cpp
++++ b/src/modules/AdminModule.cpp
+@@ -908,8 +908,10 @@ void AdminModule::handleSetConfig(const meshtastic_Config &c, bool fromOthers)
+                 // If we're setting region for the first time, init the region and regenerate the keys
+                 if (isRegionUnset && validatedLora.region > meshtastic_Config_LoRaConfig_RegionCode_UNSET) {
+ #if !(MESHTASTIC_EXCLUDE_PKI_KEYGEN || MESHTASTIC_EXCLUDE_PKI)
+-                    if (crypto) {
+-                        crypto->ensurePkiKeys(config.security, owner);
++                    // Minting the key moves our node num with it (my_node_num == crc32(public_key)), so
++                    // persist devicestate + the node DB too.
++                    if (!owner.is_licensed && nodeDB->ensurePkiIdentity()) {
++                        changes |= SEGMENT_DEVICESTATE | SEGMENT_NODEDATABASE;
+                     }
+ #endif
+                     // new region is valid and we're coming from an unset region, so enable tx
+@@ -929,7 +931,8 @@ void AdminModule::handleSetConfig(const meshtastic_Config &c, bool fromOthers)
+                     //  Default root is in use, so subscribe to the appropriate MQTT topic for this region
+                     snprintf(moduleConfig.mqtt.root, sizeof(moduleConfig.mqtt.root), "%s/%s", default_mqtt_root, myRegion->name);
+                 }
+-                changes = SEGMENT_CONFIG | SEGMENT_MODULECONFIG;
++                // |= (as upstream does) so the identity segments added above survive.
++                changes |= SEGMENT_CONFIG | SEGMENT_MODULECONFIG;
+             } else {
+                 //  Region validation has failed, so just copy all of the old config over the new config
+                 validatedLora = oldLoraConfig;
+diff --git a/src/platform/portduino/wasm/portduino_glue_wasm.cpp b/src/platform/portduino/wasm/portduino_glue_wasm.cpp
+index 01b02e9..3225bb3 100644
+--- a/src/platform/portduino/wasm/portduino_glue_wasm.cpp
++++ b/src/platform/portduino/wasm/portduino_glue_wasm.cpp
+@@ -12,10 +12,9 @@
+ //   - exec() short-circuits to "" (no popen/shell in the browser).
+ // Downstream is unchanged: Ch341Hal -> libpinedio_webusb.c -> WebUSB.
+ 
+-#include "CryptoEngine.h"   // crypto->ensurePkiKeys()
+ #include "MeshRadio.h"      // initRegion()
+ #include "MeshService.h"    // service->reloadConfig()
+-#include "NodeDB.h"         // config, owner globals + SEGMENT_CONFIG
++#include "NodeDB.h"         // config globals, SEGMENT_*, nodeDB->ensurePkiIdentity()
+ #include "PhoneAPI.h"       // the transport-agnostic client API seam
+ #include "PortduinoFS.h"    // portduinoVFS
+ #include "PortduinoGlue.h"  // declares `portduino_config` + Ch341Hal
+@@ -260,11 +259,13 @@ extern "C" EMSCRIPTEN_KEEPALIVE int wasm_set_region(int region)
+     if (!(RadioInterface::validateConfigRegion(validated) && RadioInterface::validateConfigLora(validated)))
+         return -1;
+ 
++    int changes = SEGMENT_CONFIG;
+     bool wasUnset = (config.lora.region == meshtastic_Config_LoRaConfig_RegionCode_UNSET);
+     if (wasUnset && newRegion > meshtastic_Config_LoRaConfig_RegionCode_UNSET) {
+ #if !(MESHTASTIC_EXCLUDE_PKI_KEYGEN || MESHTASTIC_EXCLUDE_PKI)
+-        if (crypto)
+-            crypto->ensurePkiKeys(config.security, owner); // first real region -> generate keys
++        // Minting the key moves our node num with it, so persist devicestate + the node DB too.
++        if (nodeDB && nodeDB->ensurePkiIdentity())
++            changes |= SEGMENT_DEVICESTATE | SEGMENT_NODEDATABASE;
+ #endif
+         validated.tx_enabled = true;
+     }
+@@ -274,8 +275,8 @@ extern "C" EMSCRIPTEN_KEEPALIVE int wasm_set_region(int region)
+     config.lora = validated;
+     initRegion(); // repoint myRegion at the new region table
+     if (service)
+-        service->reloadConfig(SEGMENT_CONFIG); // reconfigure radio (new freq) + persist
+-    wasm_fs_sync();                            // browser: flush config.proto to IndexedDB
++        service->reloadConfig(changes); // reconfigure radio (new freq) + persist
++    wasm_fs_sync();                     // browser: flush config.proto to IndexedDB
+     return 0;
+ }
+ 
+-- 
+2.54.0 (Apple Git-157)
+

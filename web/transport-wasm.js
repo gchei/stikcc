@@ -22,8 +22,12 @@
 const DEVICE_CONNECTED = 5; // DeviceStatusEnum.DeviceConnected
 
 export function createWasmTransport(Module) {
-  const to_radio = Module.cwrap("wasm_api_to_radio", "number", ["number", "number"]);
-  const from_radio = Module.cwrap("wasm_api_from_radio", "number", ["number", "number"]);
+  // Both must be async calls, awaited one at a time. Handling a ToRadio can transmit
+  // at once (a DM to a known node is encrypted and sent inside the call), which does
+  // SPI over WebUSB and suspends wasm. In this Asyncify build a plain (sync) call that
+  // suspends trips an assertion that aborts the whole node.
+  const to_radio = Module.cwrap("wasm_api_to_radio", "number", ["number", "number"], { async: true });
+  const from_radio = Module.cwrap("wasm_api_from_radio", "number", ["number", "number"], { async: true });
   const scratch = Module._malloc(512);
 
   const outbound = []; // ToRadio protobufs queued by the SDK, fed to wasm between ticks
@@ -47,18 +51,22 @@ export function createWasmTransport(Module) {
     },
   });
 
-  // Call AFTER each wasm_loop_once(): feed queued ToRadio in, drain FromRadio out.
-  function pumpBetweenTicks() {
+  // Call AFTER each wasm_loop_once() and await it: feed queued ToRadio in, drain
+  // FromRadio out. Nothing else may enter wasm until it resolves.
+  async function pumpBetweenTicks() {
     if (closed) return;
     while (outbound.length) {
       const chunk = outbound.shift();
       const p = Module._malloc(chunk.length);
       Module.HEAPU8.set(chunk, p);
-      to_radio(p, chunk.length);
-      Module._free(p);
+      try {
+        await to_radio(p, chunk.length);
+      } finally {
+        Module._free(p);
+      }
     }
     let n;
-    while ((n = from_radio(scratch, 512)) > 0) {
+    while (!closed && (n = await from_radio(scratch, 512)) > 0) {
       // copy out of the heap immediately (it can move on the next Asyncify suspend)
       controller.enqueue({ type: "packet", data: Module.HEAPU8.slice(scratch, scratch + n) });
     }
