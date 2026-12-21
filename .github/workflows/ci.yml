@@ -97,7 +97,7 @@ jobs:
         run: pnpm run build:site
 
       - name: Keep the built site
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: site
           path: _site
