@@ -109,16 +109,17 @@ The firmware needs three small patches on top of upstream; see
 ## Building from source
 
 You need Node 24 or newer, Python 3 with [PlatformIO](https://platformio.org), git, and
-Emscripten 6.0.1. The build expects the firmware checked out next to this repository
-(`../firmware`; set `FW=` to use another path).
+Emscripten 6.0.1. The build expects the firmware checked out inside this repository, in
+`firmware/`, which git ignores. A checkout next to it in `../firmware` works too, or set
+`FW=` to use another path.
 
 ```sh
 # The firmware, at the commit the patches were made against, with the patches applied
-git init ../firmware
-git -C ../firmware fetch --depth 1 https://github.com/meshtastic/firmware.git e14849a2b8e899a82bdfe4374418593d34cf8844
-git -C ../firmware checkout -b stikcc FETCH_HEAD
-git -C ../firmware submodule update --init --recursive
-git -C ../firmware am "$PWD/patches/firmware-pki-identity.patch" \
+git init firmware
+git -C firmware fetch --depth 1 https://github.com/meshtastic/firmware.git e14849a2b8e899a82bdfe4374418593d34cf8844
+git -C firmware checkout -b stikcc FETCH_HEAD
+git -C firmware submodule update --init --recursive
+git -C firmware am "$PWD/patches/firmware-pki-identity.patch" \
   "$PWD/patches/firmware-browser-node.patch" "$PWD/patches/firmware-host-sleep.patch"
 
 # Emscripten 6.0.1, installed into ./emsdk (or put your own on PATH)

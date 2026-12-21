@@ -1,6 +1,9 @@
 # Emscripten SDK (installed via tools/setup-emsdk.sh — large, do not commit)
 /emsdk/
 
+# The firmware checkout the build uses (see README; or ../firmware, or FW=)
+/firmware/
+
 # Build outputs
 /build/
 /web/dist/

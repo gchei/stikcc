@@ -11,20 +11,20 @@ patches on top of the pinned firmware. Apply them in this order:
 
 ## Rebuilding the wasm node
 
-The build expects a firmware checkout next to this repo (`../firmware`, or set `FW=`)
-and Emscripten 6.0.1.
+The build expects a firmware checkout inside this repo in `firmware/` (git ignores it), or
+next to it in `../firmware`, or set `FW=`; and Emscripten 6.0.1.
 
 ```sh
 # firmware, pinned to the commit the patches were made against
-git init ../firmware
-git -C ../firmware fetch --depth 1 https://github.com/meshtastic/firmware.git e14849a2b8e899a82bdfe4374418593d34cf8844
-git -C ../firmware checkout -b wasm-pki-identity-fix FETCH_HEAD
-git -C ../firmware submodule update --init --recursive
-git -C ../firmware am "$PWD/patches/firmware-pki-identity.patch" "$PWD/patches/firmware-browser-node.patch" \
+git init firmware
+git -C firmware fetch --depth 1 https://github.com/meshtastic/firmware.git e14849a2b8e899a82bdfe4374418593d34cf8844
+git -C firmware checkout -b wasm-pki-identity-fix FETCH_HEAD
+git -C firmware submodule update --init --recursive
+git -C firmware am "$PWD/patches/firmware-pki-identity.patch" "$PWD/patches/firmware-browser-node.patch" \
   "$PWD/patches/firmware-host-sleep.patch"
 
-# Emscripten 6.0.1 (or run tools/setup-emsdk.sh)
-source ../emsdk/emsdk_env.sh
+# Emscripten 6.0.1, installed into ./emsdk (build_node.sh finds it there)
+EMSDK_VERSION=6.0.1 ./tools/setup-emsdk.sh
 
 ./wasm/build_node.sh                 # firmware -> web/dist/meshnode.{mjs,wasm}
 npx -y pnpm@11.9.0 run build:site    # -> _site/ (the app is _site/index.html)

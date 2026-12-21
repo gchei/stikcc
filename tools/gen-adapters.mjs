@@ -3,14 +3,17 @@
 // (`spidev: ch341`) — the only ones that can be driven over WebUSB — so the
 // browser/headless chooser always matches what firmware actually supports.
 //
-//   FW=/path/to/firmware node tools/gen-adapters.mjs    (FW defaults to ../firmware)
+//   FW=/path/to/firmware node tools/gen-adapters.mjs    (FW defaults to ./firmware, else ../firmware)
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseYaml } from "yaml";
 
 const HERE = dirname(dirname(fileURLToPath(import.meta.url)));
-const FW = process.env.FW || join(HERE, "..", "firmware");
+const FW =
+  process.env.FW ||
+  (existsSync(join(HERE, "firmware", "platformio.ini")) ? join(HERE, "firmware") : join(HERE, "..", "firmware"));
 const CONF = join(FW, "bin", "config.d");
 
 // lora_module_enum (src/platform/portduino/PortduinoGlue.h) — YAML Module string -> enum int.

@@ -15,7 +15,7 @@
 //   node tools/build-site.mjs
 //
 // The compiled wasm node is taken from, in order: $FW/.pio/build/native-wasm,
-// a sibling ../firmware checkout, then this repo's web/dist/. Build it first with
+// a firmware checkout in ./firmware or ../firmware, then this repo's web/dist/. Build it first with
 // `pio run -e native-wasm` (CI) or `./wasm/build_node.sh` (local).
 import * as esbuild from "esbuild";
 import { rm, mkdir, copyFile, writeFile, readFile, access } from "node:fs/promises";
@@ -34,6 +34,7 @@ const exists = (p) => access(p).then(() => true, () => false);
 async function findWasm() {
   const cands = [
     process.env.FW && join(process.env.FW, ".pio", "build", "native-wasm"),
+    join(ROOT, "firmware", ".pio", "build", "native-wasm"),
     join(ROOT, "..", "firmware", ".pio", "build", "native-wasm"),
     join(WEB, "dist"),
   ].filter(Boolean);

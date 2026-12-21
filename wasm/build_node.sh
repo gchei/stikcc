@@ -9,13 +9,16 @@
 #   ./wasm/build_node.sh           # build via firmware, stage web/dist/meshnode.{mjs,wasm}
 #   ./wasm/build_node.sh clean     # wipe the firmware wasm build dir
 #
-# Prereqs: a sibling meshtastic/firmware checkout (override with FW=/path),
+# Prereqs: a meshtastic/firmware checkout in ./firmware or next to this repo in
+# ../firmware (override with FW=/path),
 # PlatformIO on PATH, and this repo's emsdk (tools/setup-emsdk.sh) or any EMSDK on
 # PATH so the platform-wasm builder can find emcc.
 set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-FW="${FW:-$(cd "$HERE/.." && pwd)/firmware}"
+if [ -z "${FW:-}" ]; then
+  if [ -f "$HERE/firmware/platformio.ini" ]; then FW="$HERE/firmware"; else FW="$(cd "$HERE/.." && pwd)/firmware"; fi
+fi
 [ -f "$FW/platformio.ini" ] || {
   echo "Firmware checkout not found at $FW (no platformio.ini)."
   echo "Set FW=/path/to/meshtastic-firmware (a checkout with the [env:native-wasm] target)."
